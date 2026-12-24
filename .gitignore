@@ -1,0 +1,18 @@
+# Rust build artifacts
+/engine/target/
+engine/target/
+**/*.rs.bk
+
+# Node / Vite frontend
+/ui/node_modules/
+ui/node_modules/
+/ui/dist/
+ui/dist/
+*.log
+npm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
