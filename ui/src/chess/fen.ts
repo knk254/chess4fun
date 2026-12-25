@@ -26,12 +26,6 @@ export function fenToBoardArray(fen: string): (string | null)[] {
   return squares;
 }
 
-export function sqToAlgebraic(sq: number): string {
-  const file = String.fromCharCode(97 + (sq & 7));
-  const rank = String((sq >> 3) + 1);
-  return file + rank;
-}
-
 export function algebraicToSq(s: string): number {
   if (s.length < 2) return -1;
   const f = s.charCodeAt(0) - 97;
@@ -46,10 +40,4 @@ export function parseUciSquares(uci: string): { from: number; to: number } | nul
   const to = algebraicToSq(uci.slice(2, 4));
   if (from < 0 || to < 0) return null;
   return { from, to };
-}
-
-export function formatNumber(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 10_000) return `${(n / 1_000).toFixed(1)}k`;
-  return n.toLocaleString();
 }

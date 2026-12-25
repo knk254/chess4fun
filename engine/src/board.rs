@@ -516,16 +516,13 @@ impl Board {
     pub fn is_repetition(&self) -> bool {
         let len = self.history.len();
         let max_back = (self.halfmove_clock as usize).min(len);
-        let mut idx = len;
         let mut step = 2usize;
         while step <= max_back {
-            idx = len - step;
-            if self.history[idx] == self.hash {
+            if self.history[len - step] == self.hash {
                 return true;
             }
             step += 2;
         }
-        let _ = idx;
         false
     }
 

@@ -205,10 +205,6 @@ export const App: React.FC = () => {
         san: mv.san,
         from: mv.from,
         to: mv.to,
-        fenAfter: next.fen,
-        capture: mv.capture,
-        castle: mv.castle,
-        check: next.inCheck,
       };
       const nextHistory = [...prevHistory, record];
       setHistory(nextHistory);
@@ -597,7 +593,6 @@ export const App: React.FC = () => {
                   fen={status?.fen ?? STARTPOS_FEN}
                   side={status?.side ?? 'w'}
                   flipped={flipped}
-                  theme="emerald"
                   legalMoves={canMovePlay ? status?.legalMoves ?? [] : []}
                   canInteract={canMovePlay}
                   inCheck={status?.inCheck ?? false}
@@ -638,7 +633,6 @@ export const App: React.FC = () => {
                   fen={drillStatus?.fen ?? (tab === 'lessons' ? activeStep.fen : activeTactic.fen)}
                   side={drillStatus?.side ?? drillPlayer}
                   flipped={drillPlayer === 'b'}
-                  theme="emerald"
                   legalMoves={canMoveDrill ? drillStatus?.legalMoves ?? [] : []}
                   canInteract={canMoveDrill}
                   inCheck={drillStatus?.inCheck ?? false}

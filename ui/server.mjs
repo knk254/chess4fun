@@ -24,10 +24,6 @@ function findEngineBinary() {
   );
 }
 
-/**
- * Manages a persistent native Rust UCI engine process and exposes clean async
- * request/response helpers plus live SSE broadcasting of UCI search info.
- */
 class UciBridge {
   constructor() {
     this.proc = null;
@@ -36,7 +32,6 @@ class UciBridge {
     this.sseClients = new Set();
     this.queue = Promise.resolve();
     this.searching = false;
-    this.searchId = 0;
     this.token = 0;
     this.enginePath = findEngineBinary();
     this.startEngine();
@@ -83,12 +78,7 @@ class UciBridge {
       fn(line);
     }
 
-    if (line.startsWith('info depth ')) {
-      const parsed = parseUciInfo(line);
-      if (parsed) {
-        this.broadcast('info', { ...parsed, token: this.token });
-      }
-    } else if (line.startsWith('bestmove ')) {
+    if (line.startsWith('bestmove ')) {
       this.searching = false;
       const parts = line.split(/\s+/);
       this.broadcast('bestmove', {
@@ -145,19 +135,17 @@ class UciBridge {
   async queryStatus(fen, moves = []) {
     return this.enqueue(async () => {
       await this.ensureStopped();
-      const posCmd = buildPositionCmd(fen, moves);
       const wait = this.waitFor((l) => l.startsWith('STATUS_JSON '), 5000);
-      this.sendRaw(posCmd);
+      this.sendRaw(buildPositionCmd(fen, moves));
       this.sendRaw('status');
       const line = await wait;
       return JSON.parse(line.slice('STATUS_JSON '.length));
     });
   }
 
-  async startSearch({ fen, moves = [], movetime, depth, infinite, elo, token }) {
+  async startSearch({ fen, moves = [], movetime, elo, token }) {
     return this.enqueue(async () => {
       await this.ensureStopped();
-      // Client-supplied token lets the UI match bestmove replies without races.
       this.token = Number.isFinite(Number(token)) ? Number(token) : this.token + 1;
       const sid = this.token;
 
@@ -168,21 +156,10 @@ class UciBridge {
         this.sendRaw(`setoption name UCI_Elo value ${Math.max(500, targetElo)}`);
       }
 
-      const posCmd = buildPositionCmd(fen, moves);
-      this.sendRaw(posCmd);
-
-      let goCmd = 'go';
-      if (infinite) {
-        goCmd += ' infinite';
-      } else if (depth && Number(depth) > 0) {
-        goCmd += ` depth ${Math.min(32, Math.max(1, Number(depth)))}`;
-      } else {
-        const mt = Math.min(30000, Math.max(50, Number(movetime || 1000)));
-        goCmd += ` movetime ${mt}`;
-      }
-
+      this.sendRaw(buildPositionCmd(fen, moves));
+      const mt = Math.min(30000, Math.max(50, Number(movetime || 1000)));
       this.searching = true;
-      this.sendRaw(goCmd);
+      this.sendRaw(`go movetime ${mt}`);
       return { ok: true, token: sid };
     });
   }
@@ -194,7 +171,7 @@ class UciBridge {
     });
   }
 
-  async setOptions({ threads, hash, useNnue, evalFile }) {
+  async setOptions({ threads, hash }) {
     return this.enqueue(async () => {
       await this.ensureStopped();
       if (threads !== undefined) {
@@ -202,12 +179,6 @@ class UciBridge {
       }
       if (hash !== undefined) {
         this.sendRaw(`setoption name Hash value ${Math.min(1024, Math.max(1, Number(hash)))}`);
-      }
-      if (useNnue !== undefined) {
-        this.sendRaw(`setoption name UseNNUE value ${useNnue ? 'true' : 'false'}`);
-      }
-      if (evalFile !== undefined) {
-        this.sendRaw(`setoption name EvalFile value ${evalFile}`);
       }
       const ready = this.waitFor((l) => l === 'readyok', 5000);
       this.sendRaw('isready');
@@ -226,48 +197,6 @@ class UciBridge {
       return { ok: true };
     });
   }
-
-  async runPerft(fen, depth) {
-    return this.enqueue(async () => {
-      await this.ensureStopped();
-      const safeDepth = Math.min(6, Math.max(1, Number(depth || 4)));
-      const breakdown = [];
-      const resultPromise = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          this.listeners.delete(handler);
-          reject(new Error('Perft timed out'));
-        }, 60000);
-
-        const handler = (line) => {
-          if (line.startsWith('perft_result ')) {
-            clearTimeout(timer);
-            this.listeners.delete(handler);
-            const parts = Object.fromEntries(
-              line
-                .slice('perft_result '.length)
-                .split(/\s+/)
-                .map((kv) => kv.split('='))
-            );
-            resolve({
-              depth: Number(parts.depth),
-              nodes: Number(parts.nodes),
-              timeMs: Number(parts.time_ms),
-              nps: Number(parts.nps),
-              breakdown,
-            });
-          } else if (/^[a-h][1-8][a-h][1-8][qrbn]?:\s+\d+$/.test(line)) {
-            const [move, count] = line.split(':').map((s) => s.trim());
-            breakdown.push({ move, nodes: Number(count) });
-          }
-        };
-        this.listeners.add(handler);
-      });
-
-      this.sendRaw(buildPositionCmd(fen, []));
-      this.sendRaw(`perft ${safeDepth}`);
-      return resultPromise;
-    });
-  }
 }
 
 function buildPositionCmd(fen, moves) {
@@ -276,52 +205,6 @@ function buildPositionCmd(fen, moves) {
     cmd += ` moves ${moves.join(' ')}`;
   }
   return cmd;
-}
-
-function parseUciInfo(line) {
-  const tokens = line.split(/\s+/);
-  const out = {
-    depth: 0,
-    seldepth: 0,
-    scoreType: 'cp',
-    scoreValue: 0,
-    nodes: 0,
-    nps: 0,
-    hashfull: 0,
-    time: 0,
-    pv: [],
-  };
-
-  for (let i = 1; i < tokens.length; i++) {
-    switch (tokens[i]) {
-      case 'depth':
-        out.depth = Number(tokens[++i] || 0);
-        break;
-      case 'seldepth':
-        out.seldepth = Number(tokens[++i] || 0);
-        break;
-      case 'score':
-        out.scoreType = tokens[++i] || 'cp';
-        out.scoreValue = Number(tokens[++i] || 0);
-        break;
-      case 'nodes':
-        out.nodes = Number(tokens[++i] || 0);
-        break;
-      case 'nps':
-        out.nps = Number(tokens[++i] || 0);
-        break;
-      case 'hashfull':
-        out.hashfull = Number(tokens[++i] || 0);
-        break;
-      case 'time':
-        out.time = Number(tokens[++i] || 0);
-        break;
-      case 'pv':
-        out.pv = tokens.slice(i + 1);
-        return out;
-    }
-  }
-  return out;
 }
 
 const MIME = {
@@ -387,39 +270,27 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/status' && req.method === 'POST') {
       const body = await readBody(req);
-      const status = await bridge.queryStatus(body.fen, body.moves);
-      return sendJson(res, 200, status);
+      return sendJson(res, 200, await bridge.queryStatus(body.fen, body.moves));
     }
 
     if (url.pathname === '/api/go' && req.method === 'POST') {
       const body = await readBody(req);
-      const result = await bridge.startSearch(body);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, await bridge.startSearch(body));
     }
 
     if (url.pathname === '/api/stop' && req.method === 'POST') {
-      const result = await bridge.stopSearch();
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, await bridge.stopSearch());
     }
 
     if (url.pathname === '/api/options' && req.method === 'POST') {
       const body = await readBody(req);
-      const result = await bridge.setOptions(body);
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, await bridge.setOptions(body));
     }
 
     if (url.pathname === '/api/newgame' && req.method === 'POST') {
-      const result = await bridge.newGame();
-      return sendJson(res, 200, result);
+      return sendJson(res, 200, await bridge.newGame());
     }
 
-    if (url.pathname === '/api/perft' && req.method === 'POST') {
-      const body = await readBody(req);
-      const result = await bridge.runPerft(body.fen, body.depth);
-      return sendJson(res, 200, result);
-    }
-
-    // Serve built frontend from dist/ if present
     if (fs.existsSync(DIST_DIR)) {
       let filePath = path.join(DIST_DIR, url.pathname === '/' ? 'index.html' : url.pathname);
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {

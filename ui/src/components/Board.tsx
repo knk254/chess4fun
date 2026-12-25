@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { BoardTheme, LegalMove, Side } from '../types';
+import { LegalMove, Side } from '../types';
 import { fenToBoardArray } from '../chess/fen';
 import { PieceSvg } from './Pieces';
 
@@ -7,7 +7,6 @@ interface BoardProps {
   fen: string;
   side: Side;
   flipped: boolean;
-  theme: BoardTheme;
   legalMoves: LegalMove[];
   canInteract: boolean;
   inCheck: boolean;
@@ -17,41 +16,19 @@ interface BoardProps {
   onMove: (move: LegalMove) => void;
 }
 
-const THEME_COLORS: Record<
-  BoardTheme,
-  { light: string; dark: string; lastLight: string; lastDark: string; coordLight: string; coordDark: string }
-> = {
-  walnut: {
-    light: '#ead9be',
-    dark: '#b38862',
-    lastLight: '#f3e57c',
-    lastDark: '#cfb448',
-    coordLight: '#8c623d',
-    coordDark: '#f3e4cc',
-  },
-  emerald: {
-    light: '#ebecd0',
-    dark: '#739552',
-    lastLight: '#f6f669',
-    lastDark: '#baca2b',
-    coordLight: '#5a783d',
-    coordDark: '#f2f3df',
-  },
-  slate: {
-    light: '#cbd5e1',
-    dark: '#64748b',
-    lastLight: '#93c5fd',
-    lastDark: '#3b82f6',
-    coordLight: '#475569',
-    coordDark: '#e2e8f0',
-  },
+const COLORS = {
+  light: '#ebecd0',
+  dark: '#739552',
+  lastLight: '#f6f669',
+  lastDark: '#baca2b',
+  coordLight: '#5a783d',
+  coordDark: '#f2f3df',
 };
 
 export const Board: React.FC<BoardProps> = ({
   fen,
   side,
   flipped,
-  theme,
   legalMoves,
   canInteract,
   inCheck,
@@ -76,7 +53,7 @@ export const Board: React.FC<BoardProps> = ({
   } | null>(null);
 
   const pieces = fenToBoardArray(fen);
-  const palette = THEME_COLORS[theme];
+  const palette = COLORS;
 
   const movesFromSelected =
     selectedSq !== null ? legalMoves.filter((m) => m.from === selectedSq) : [];

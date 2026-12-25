@@ -26,24 +26,7 @@ export interface EngineStatus {
   inCheck: boolean;
   kingSq: number;
   gameState: GameState;
-  evalWhite: number; // centipawns from White's perspective
-  halfmove: number;
-  fullmove: number;
-  hash: string;
   legalMoves: LegalMove[];
-}
-
-export interface SearchInfo {
-  searchId: number;
-  depth: number;
-  seldepth: number;
-  scoreType: 'cp' | 'mate';
-  scoreValue: number; // raw UCI score (side-to-move POV)
-  nodes: number;
-  nps: number;
-  hashfull: number;
-  time: number;
-  pv: string[];
 }
 
 export interface MoveRecord {
@@ -51,19 +34,4 @@ export interface MoveRecord {
   san: string;
   from: number;
   to: number;
-  fenAfter: string;
-  capture: boolean;
-  castle: boolean;
-  check: boolean;
-}
-
-export type PlayMode = 'white' | 'black' | 'analysis' | 'evse';
-export type BoardTheme = 'walnut' | 'slate' | 'emerald';
-
-export interface PerftResult {
-  depth: number;
-  nodes: number;
-  timeMs: number;
-  nps: number;
-  breakdown: { move: string; nodes: number }[];
 }
