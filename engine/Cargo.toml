@@ -1,6 +1,6 @@
 [package]
 name = "chess4fun-engine"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "High-performance bitboard chess engine in Rust with Magic Bitboards, PVS, Lazy SMP, PeSTO & NNUE"
 

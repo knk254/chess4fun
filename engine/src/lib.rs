@@ -10,6 +10,7 @@ pub mod strength;
 pub mod tt;
 pub mod types;
 pub mod uci;
+pub mod web;
 pub mod zobrist;
 
 #[cfg(test)]

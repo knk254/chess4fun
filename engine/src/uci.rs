@@ -418,89 +418,95 @@ impl UciEngine {
         let _ = io::stdout().flush();
     }
 
-    /// Outputs single-line JSON with board state, game status, static eval, and all legal moves (UCI + SAN).
-    /// Used by the interactive web UI so the Rust engine is the single source of truth for chess rules!
     fn print_json_status(&mut self) {
-        let mut list = MoveList::new();
-        generate_legal_moves(&mut self.board, &mut list);
-
-        let in_check = self.board.in_check(self.board.side);
-        let game_state = if list.is_empty() {
-            if in_check {
-                if self.board.side == Color::White {
-                    "checkmate_black"
-                } else {
-                    "checkmate_white"
-                }
-            } else {
-                "stalemate"
-            }
-        } else if self.board.halfmove_clock >= 100 {
-            "draw_50"
-        } else if self.board.is_threefold_repetition() {
-            "draw_repetition"
-        } else if self.board.is_insufficient_material() {
-            "draw_insufficient"
-        } else {
-            "playing"
-        };
-
-        let static_eval = if self.use_nnue {
-            self.nnue
-                .as_ref()
-                .map(|n| n.evaluate_board(&self.board))
-                .unwrap_or_else(|| evaluate_pesto(&self.board))
-        } else {
-            evaluate_pesto(&self.board)
-        };
-        let eval_white = if self.board.side == Color::White {
-            static_eval
-        } else {
-            -static_eval
-        };
-
-        let mut moves_json = Vec::with_capacity(list.len);
-        for &m in list.as_slice() {
-            let san = self.board.move_to_san(m);
-            let uci = m.to_uci();
-            let promo = m
-                .promotion_piece()
-                .map(|pt| format!("\"{}\"", pt.promo_char()))
-                .unwrap_or_else(|| "null".to_string());
-            moves_json.push(format!(
-                "{{\"uci\":\"{}\",\"san\":\"{}\",\"from\":{},\"to\":{},\"capture\":{},\"promo\":{},\"castle\":{},\"ep\":{}}}",
-                uci,
-                san,
-                m.from(),
-                m.to(),
-                m.is_capture(),
-                promo,
-                m.is_castle(),
-                m.is_ep()
-            ));
-        }
-
-        let side_str = if self.board.side == Color::White {
-            "w"
-        } else {
-            "b"
-        };
-
-        println!(
-            "STATUS_JSON {{\"fen\":\"{}\",\"side\":\"{}\",\"inCheck\":{},\"kingSq\":{},\"gameState\":\"{}\",\"evalWhite\":{},\"halfmove\":{},\"fullmove\":{},\"hash\":\"{:016x}\",\"legalMoves\":[{}]}}",
-            self.board.to_fen(),
-            side_str,
-            in_check,
-            self.board.king_sq(self.board.side),
-            game_state,
-            eval_white,
-            self.board.halfmove_clock,
-            self.board.fullmove_number,
-            self.board.hash,
-            moves_json.join(",")
+        let json = board_status_json(
+            &mut self.board,
+            self.use_nnue,
+            self.nnue.as_deref(),
         );
+        println!("STATUS_JSON {}", json);
         let _ = io::stdout().flush();
     }
+}
+
+/// Formats the current board state, game status, static eval, and all legal moves (UCI + SAN) as JSON.
+pub fn board_status_json(
+    board: &mut Board,
+    use_nnue: bool,
+    nnue: Option<&NnueNetwork>,
+) -> String {
+    let mut list = MoveList::new();
+    generate_legal_moves(board, &mut list);
+
+    let in_check = board.in_check(board.side);
+    let game_state = if list.is_empty() {
+        if in_check {
+            if board.side == Color::White {
+                "checkmate_black"
+            } else {
+                "checkmate_white"
+            }
+        } else {
+            "stalemate"
+        }
+    } else if board.halfmove_clock >= 100 {
+        "draw_50"
+    } else if board.is_threefold_repetition() {
+        "draw_repetition"
+    } else if board.is_insufficient_material() {
+        "draw_insufficient"
+    } else {
+        "playing"
+    };
+
+    let static_eval = if use_nnue {
+        nnue.map(|n| n.evaluate_board(board))
+            .unwrap_or_else(|| evaluate_pesto(board))
+    } else {
+        evaluate_pesto(board)
+    };
+    let eval_white = if board.side == Color::White {
+        static_eval
+    } else {
+        -static_eval
+    };
+
+    let mut moves_json = Vec::with_capacity(list.len);
+    for &m in list.as_slice() {
+        let san = board.move_to_san(m);
+        let uci = m.to_uci();
+        let promo = m
+            .promotion_piece()
+            .map(|pt| format!("\"{}\"", pt.promo_char()))
+            .unwrap_or_else(|| "null".to_string());
+        moves_json.push(format!(
+            "{{\"uci\":\"{}\",\"san\":\"{}\",\"from\":{},\"to\":{},\"capture\":{},\"promo\":{},\"castle\":{},\"ep\":{}}}",
+            uci,
+            san,
+            m.from(),
+            m.to(),
+            m.is_capture(),
+            promo,
+            m.is_castle(),
+            m.is_ep()
+        ));
+    }
+
+    let side_str = if board.side == Color::White { "w" } else { "b" };
+
+    format!(
+        "{{\"fen\":\"{}\",\"side\":\"{}\",\"inCheck\":{},\"kingSq\":{},\"gameState\":\"{}\",\"evalWhite\":{},\"halfmove\":{},\"fullmove\":{},\"hash\":\"{:016x}\",\"legalMoves\":[{}]}}",
+        board.to_fen(),
+        side_str,
+        in_check,
+        board.king_sq(board.side),
+        game_state,
+        eval_white,
+        board.halfmove_clock,
+        board.fullmove_number,
+        board.hash,
+        moves_json.join(",")
+    )
 }
 
 impl Default for UciEngine {
