@@ -1,6 +1,54 @@
-# Chess4Fun — Rust Bitboard Chess Engine & Interactive Studio
+# Chess4Fun
 
-A high-performance chess engine written from scratch in pure Rust (zero external crate dependencies) paired with a real-time interactive web UI communicating directly over the **UCI protocol**.
+A fast bitboard chess engine written from scratch in pure Rust (zero external crate dependencies) with a built-in interactive chess game—all packed into a single standalone `.exe`.
+
+## Easy Way to Play (No Setup Needed)
+
+1. Go to the **[Latest Release](https://github.com/knk254/chess4fun/releases/latest)** and download **`chess4fun-windows-x86_64.exe`**.
+2. **Double-click** `chess4fun-windows-x86_64.exe`.
+3. Your browser opens automatically with the full game ready to play—no Rust, no Node.js, and no extra files required.
+4. Keep the small console window open while you play; close it (or press `Ctrl+C`) when you’re done.
+
+> **Tip:** Press **`F`** (or click the top-right fullscreen icon) anytime to play in fullscreen.
+
+### What You Can Do
+- **Play vs Engine**: Choose opponent strength from **500 Elo to Max**, play as White, Black, or Random, with Undo, Flip, Resign, and a clean move list.
+- **2 Players (Pass & Play)**: Play locally with a friend, including optional smooth 180° auto-flip after each turn.
+- **Lessons**: **20 interactive lessons** (41 guided steps) across Beginner, Intermediate, and Club levels.
+- **Tactics**: **12 interactive puzzles** filterable by theme (Checkmate, Fork, Pin & Skewer, Sacrifice) with board hints.
+
+---
+
+## Build From Source
+
+If you want to build or modify the project yourself:
+
+```powershell
+# 1. Build the frontend (so it gets embedded into the .exe)
+cd ui
+npm install
+npm run build
+
+# 2. Build the standalone Rust executable
+cd ..\engine
+cargo build --release
+
+# 3. Launch the game
+.\target\release\chess4fun.exe
+```
+
+Or run the all-in-one PowerShell helper:
+```powershell
+.\scripts\start.ps1
+```
+
+### Run Tests (Perft & Search)
+```powershell
+cd engine
+cargo test --release
+```
+
+---
 
 ## Architecture
 
@@ -15,35 +63,23 @@ A high-performance chess engine written from scratch in pure Rust (zero external
 | **Perft Verification** | Exact Perft + Divide test suite (Startpos, Kiwipete, Positions 3–6) | `engine/src/perft.rs` |
 | **Transposition Table** | Lockless `AtomicU64` XOR table safe for concurrent Lazy SMP threads | `engine/src/tt.rs` |
 | **Search** | Iterative Deepening, Principal Variation Search (PVS), Aspiration Windows, Quiescence Search (delta + SEE pruning), Move Ordering (TT, MVV-LVA + SEE, Killers, Countermoves, History), Reverse Futility Pruning, Null Move Pruning, Futility Pruning, Late Move Pruning, Late Move Reductions (LMR), Check & Singular Extensions, **Lazy SMP** multi-threading | `engine/src/search.rs` |
+| **Elo Strength Limiter** | Standard `UCI_LimitStrength` / `UCI_Elo` (500–3000) | `engine/src/strength.rs` |
 | **Evaluation** | Tapered **PeSTO** Piece-Square Tables + Bishop Pair + Passed Pawns + X-Ray **SEE** | `engine/src/eval.rs` |
 | **NNUE Support** | `(768 -> 256) x 2 -> 1` perspective network with SCReLU activation & incremental accumulator, compatible with weights trained via `bullet` | `engine/src/nnue.rs` |
+| **Built-in Game Server** | Pure-Rust HTTP + SSE server serving the embedded `ui/dist/` bundle | `engine/src/web.rs`, `engine/build.rs` |
 | **Protocol** | Standard **UCI** (`uci`, `isready`, `setoption`, `ucinewgame`, `position`, `go`, `stop`, `quit`) + `perft`, `bench`, `d`, `eval`, `status` | `engine/src/uci.rs` |
 
-### Interactive Web UI (`ui/`)
-- **Native UCI Bridge (`ui/server.mjs`)**: Spawns the compiled Rust `chess4fun.exe` directly over stdin/stdout and streams live UCI `info` updates via Server-Sent Events (SSE).
-- **Single Source of Truth**: Every legal move highlight, capture ring, promotion, check indicator, repetition/50-move draw, and SAN notation comes directly from the Perft-verified Rust move generator.
-- **Features**: One clean screen. Drag-and-drop or click-to-move, an **opponent Elo slider from 500 to Max**, play as White, Black, or Random, Undo, Flip, Resign, a move list, and **fullscreen** (button or press `F`).
+### Elo Strength Levels
+Set with standard UCI options: `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value <500-3000>`. Below 3000 the engine scores every root move at a shallow depth (depth 1 at 500 Elo up to depth 9 near 2900) and adds random "human error" noise that shrinks as Elo rises. It always takes a forced mate. At 3000 (Max) it switches to the full PVS + Lazy SMP search. The Elo numbers are approximate and have not been calibrated against rated opponents.
 
-### Elo strength levels
-Set with standard UCI options: `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value <500-3000>`. Below 3000 the engine scores every root move at a shallow depth (depth 1 at 500 Elo up to depth 9 near 2900) and adds random "human error" noise that shrinks as Elo rises. It always takes a forced mate. At 3000 (Max) it switches to the full PVS + Lazy SMP search. The Elo numbers are approximate; they haven't been calibrated against rated opponents.
+---
 
-## Quick Start
+## Using as a UCI Engine (CLI / Chess GUIs)
 
-### 1. Build & Run Everything
+When launched by a UCI GUI (CuteChess, FastChess, Arena) or via piped stdin, `chess4fun.exe` automatically runs in UCI mode. To open UCI mode manually in a terminal, pass `--uci`:
+
 ```powershell
-.\scripts\start.ps1
-```
-Then open **http://127.0.0.1:3456** in your browser!
-
-### 2. Run Rust Perft & Search Tests
-```powershell
-cd engine
-cargo test --release
-```
-
-### 3. Run the Engine Directly via UCI CLI
-```powershell
-.\engine\target\release\chess4fun.exe
+.\engine\target\release\chess4fun.exe --uci
 ```
 Example commands:
 ```
@@ -57,14 +93,14 @@ perft 5
 quit
 ```
 
-## Training & Loading an NNUE Network (`bullet`)
+### Training & Loading an NNUE Network (`bullet`)
 The engine supports `(768 -> 256) x 2 -> 1` SCReLU quantized `i16` weights (`QA=255, QB=64, SCALE=400`):
 ```
 setoption name EvalFile value path/to/quantised.bin
 setoption name UseNNUE value true
 ```
 
-## SPRT Strength Testing (`fastchess`)
+### SPRT Strength Testing (`fastchess`)
 When iterating on search/eval changes, compare `chess4fun_new.exe` against `chess4fun_old.exe` with `fastchess`:
 ```powershell
 fastchess -engine cmd=chess4fun_new.exe name=New -engine cmd=chess4fun_old.exe name=Old `
