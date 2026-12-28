@@ -5,7 +5,7 @@ A fast bitboard chess engine written from scratch in pure Rust with a native, in
 ## Easy Way to Play (Standalone Windows App)
 
 1. Go to the **[Latest Release](https://github.com/knk254/chess4fun/releases/latest)** and download **`Chess4Fun-Windows-x64.zip`**.
-2. Extract the zip and **double-click `Chess4Fun.exe`**.
+2. Extract the zip (keep `Chess4Fun.exe` and `WebView2Loader.dll` in the same folder) and **double-click `Chess4Fun.exe`**.
 3. Chess4Fun launches in its own independent desktop window (no browser tab, no console window, no installation needed).
 
 > **Tip:** Press **`F`** (or click the top-right fullscreen icon) anytime to play in fullscreen.
@@ -58,8 +58,16 @@ cargo test --release
 | **Elo Strength Limiter** | Standard `UCI_LimitStrength` / `UCI_Elo` (500–3000) | `engine/src/strength.rs` |
 | **Evaluation** | Tapered **PeSTO** Piece-Square Tables + Bishop Pair + Passed Pawns + X-Ray **SEE** | `engine/src/eval.rs` |
 | **NNUE Support** | `(768 -> 256) x 2 -> 1` perspective network with SCReLU activation & incremental accumulator, compatible with weights trained via `bullet` | `engine/src/nnue.rs` |
+| **Native Desktop App** | Standalone Win32 desktop window (`tao` + `wry` WebView2, no console or browser) | `engine/src/bin/desktop.rs` |
 | **Built-in Game Server** | Pure-Rust HTTP + SSE server serving the embedded `ui/dist/` bundle | `engine/src/web.rs`, `engine/build.rs` |
 | **Protocol** | Standard **UCI** (`uci`, `isready`, `setoption`, `ucinewgame`, `position`, `go`, `stop`, `quit`) + `perft`, `bench`, `d`, `eval`, `status` | `engine/src/uci.rs` |
+
+### Frontend (`ui/`)
+| Component | Description | File |
+|---|---|---|
+| **App & Startup Page** | Home screen, Play (vs Engine & 2 Players), Lessons, Tactics, Fullscreen (`F`) | `ui/src/App.tsx` |
+| **Interactive Board** | Drag-and-drop & click-to-move, smooth 180° rotation, promotion picker, hint arrows | `ui/src/components/Board.tsx` |
+| **Curriculum & Puzzles** | 20 interactive lessons (41 steps) & 12 tactics puzzles verified against the Rust engine | `ui/src/chess/lessons.ts`, `ui/src/chess/tactics.ts` |
 
 ### Elo Strength Levels
 Set with standard UCI options: `setoption name UCI_LimitStrength value true` and `setoption name UCI_Elo value <500-3000>`. Below 3000 the engine scores every root move at a shallow depth (depth 1 at 500 Elo up to depth 9 near 2900) and adds random "human error" noise that shrinks as Elo rises. It always takes a forced mate. At 3000 (Max) it switches to the full PVS + Lazy SMP search. The Elo numbers are approximate and have not been calibrated against rated opponents.
@@ -93,9 +101,9 @@ setoption name UseNNUE value true
 ```
 
 ### SPRT Strength Testing (`fastchess`)
-When iterating on search/eval changes, compare `chess4fun_new.exe` against `chess4fun_old.exe` with `fastchess`:
+When iterating on search/eval changes, compare `chess4fun-uci_new.exe` against `chess4fun-uci_old.exe` with `fastchess`:
 ```powershell
-fastchess -engine cmd=chess4fun_new.exe name=New -engine cmd=chess4fun_old.exe name=Old `
+fastchess -engine cmd=chess4fun-uci_new.exe name=New -engine cmd=chess4fun-uci_old.exe name=Old `
   -each tc=8+0.08 -rounds 500 -concurrency 4 `
   -sprt elo0=0 elo1=5 alpha=0.05 beta=0.05
 ```
