@@ -55,6 +55,32 @@ impl AppState {
     }
 }
 
+/// Starts the embedded HTTP + SSE game server on a background thread and returns the bound port.
+pub fn start_web_server_background(preferred_port: u16) -> u16 {
+    magic::init();
+
+    let listener = TcpListener::bind(("127.0.0.1", preferred_port))
+        .or_else(|_| TcpListener::bind(("127.0.0.1", 0)))
+        .expect("failed to bind local HTTP server");
+
+    let port = listener.local_addr().unwrap().port();
+
+    let state = Arc::new(AppState {
+        engine: Mutex::new(EngineState::new()),
+        sse_clients: Mutex::new(Vec::new()),
+    });
+
+    thread::spawn(move || {
+        for incoming in listener.incoming() {
+            let Ok(stream) = incoming else { continue };
+            let st = Arc::clone(&state);
+            thread::spawn(move || handle_connection(stream, st));
+        }
+    });
+
+    port
+}
+
 /// Runs the self-contained Chess4Fun web game server with embedded UI.
 pub fn run_web_server(preferred_port: u16, open_browser: bool) {
     magic::init();

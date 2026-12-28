@@ -10,7 +10,7 @@ const MIN_ELO = 500;
 const MAX_ELO = 3000;
 const MIN_ENGINE_DELAY_MS = 450;
 
-type Tab = 'play' | 'lessons' | 'tactics';
+type Tab = 'home' | 'play' | 'lessons' | 'tactics';
 type GameMode = 'engine' | 'two-player';
 type ColorChoice = 'w' | 'random' | 'b';
 type DrillFeedback = { kind: 'idle' | 'wrong' | 'good' | 'solved'; text: string };
@@ -67,7 +67,7 @@ function loadSet(key: string): string[] {
 const sideAfter = (plies: number): Side => (plies % 2 === 0 ? 'w' : 'b');
 
 export const App: React.FC = () => {
-  const [tab, setTab] = useState<Tab>('play');
+  const [tab, setTab] = useState<Tab>('home');
 
   // ---------- Play tab state ----------
   const [gameMode, setGameMode] = useState<GameMode>('engine');
@@ -539,16 +539,31 @@ export const App: React.FC = () => {
     </div>
   );
 
+  const launchEngineGame = async () => {
+    setGameMode('engine');
+    gameModeRef.current = 'engine';
+    setTab('play');
+    await newGame(colorChoice, 'engine');
+  };
+
+  const launchTwoPlayerGame = async () => {
+    setGameMode('two-player');
+    gameModeRef.current = 'two-player';
+    setTab('play');
+    await newGame(colorChoice, 'two-player');
+  };
+
   return (
     <div className={`app ${isFullscreen ? 'fs' : ''}`}>
       <header className="bar">
-        <div className="brand">
+        <button className="brand brand-btn" onClick={() => setTab('home')} title="Home">
           <span className="logo">♞</span> Chess4Fun
-        </div>
+        </button>
 
         <nav className="tabs">
           {(
             [
+              ['home', 'Home'],
               ['play', 'Play'],
               ['lessons', 'Lessons'],
               ['tactics', 'Tactics'],
@@ -583,6 +598,108 @@ export const App: React.FC = () => {
         </div>
       </header>
 
+      {tab === 'home' ? (
+        <main className="home">
+          <section className="home-hero">
+            <div className="hero-copy">
+              <div className="hero-badge">Offline Desktop Chess</div>
+              <h1>Play, learn, and sharpen your chess.</h1>
+              <p>
+                Challenge the built-in Rust engine from beginner to master strength, play a
+                friend on one board, or work through interactive lessons and tactics.
+              </p>
+            </div>
+
+            <div className="hero-start-card">
+              <div className="card-label">Quick match vs Engine</div>
+              <div className="elo-row">
+                <span className="elo-value">{elo >= MAX_ELO ? 'Max' : elo}</span>
+                <span className="elo-desc">{eloLabel(elo)}</span>
+              </div>
+              <input
+                type="range"
+                min={MIN_ELO}
+                max={MAX_ELO}
+                step={50}
+                value={elo}
+                onChange={(e) => setElo(Number(e.target.value))}
+              />
+              <div className="range-ends">
+                <span>500</span>
+                <span>Max</span>
+              </div>
+
+              <div className="segmented">
+                {(
+                  [
+                    ['w', 'White'],
+                    ['random', 'Random'],
+                    ['b', 'Black'],
+                  ] as [ColorChoice, string][]
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    className={colorChoice === val ? 'active' : ''}
+                    onClick={() => setColorChoice(val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <button className="btn primary full hero-cta" onClick={launchEngineGame}>
+                Start Playing
+              </button>
+            </div>
+          </section>
+
+          <section className="home-grid">
+            <button className="home-card" onClick={launchTwoPlayerGame}>
+              <div className="home-card-top">
+                <span className="home-icon">⚔</span>
+                <span className="home-pill">Local</span>
+              </div>
+              <h3>2 Players</h3>
+              <p>Pass-and-play on the same screen with smooth board rotation each turn.</p>
+              <span className="home-link">Start 2-player game →</span>
+            </button>
+
+            <button className="home-card" onClick={() => setTab('lessons')}>
+              <div className="home-card-top">
+                <span className="home-icon">♟</span>
+                <span className="home-pill">
+                  {completedLessons.length} / {LESSONS.length} done
+                </span>
+              </div>
+              <h3>Interactive Lessons</h3>
+              <p>20 guided lessons covering openings, forks, pins, sacrifices, and endgames.</p>
+              <div className="home-bar">
+                <div
+                  style={{ width: `${(completedLessons.length / LESSONS.length) * 100}%` }}
+                />
+              </div>
+              <span className="home-link">Continue learning →</span>
+            </button>
+
+            <button className="home-card" onClick={() => setTab('tactics')}>
+              <div className="home-card-top">
+                <span className="home-icon">★</span>
+                <span className="home-pill">
+                  {solvedTactics.length} / {TACTICS.length} solved
+                </span>
+              </div>
+              <h3>Tactics Trainer</h3>
+              <p>Spot checkmates, forks, skewers, and classic sacrifices with instant hints.</p>
+              <div className="home-bar">
+                <div
+                  style={{ width: `${(solvedTactics.length / TACTICS.length) * 100}%` }}
+                />
+              </div>
+              <span className="home-link">Solve puzzles →</span>
+            </button>
+          </section>
+        </main>
+      ) : (
       <main className="layout">
         <section className="board-area">
           {tab === 'play' ? (
@@ -938,6 +1055,7 @@ export const App: React.FC = () => {
           </aside>
         )}
       </main>
+      )}
     </div>
   );
 };

@@ -1,17 +1,17 @@
 # Chess4Fun
 
-A fast bitboard chess engine written from scratch in pure Rust (zero external crate dependencies) with a built-in interactive chess game—all packed into a single standalone `.exe`.
+A fast bitboard chess engine written from scratch in pure Rust with a native, independent desktop chess app—no browser or Node.js required.
 
-## Easy Way to Play (No Setup Needed)
+## Easy Way to Play (Standalone Windows App)
 
-1. Go to the **[Latest Release](https://github.com/knk254/chess4fun/releases/latest)** and download **`chess4fun-windows-x86_64.exe`**.
-2. **Double-click** `chess4fun-windows-x86_64.exe`.
-3. Your browser opens automatically with the full game ready to play—no Rust, no Node.js, and no extra files required.
-4. Keep the small console window open while you play; close it (or press `Ctrl+C`) when you’re done.
+1. Go to the **[Latest Release](https://github.com/knk254/chess4fun/releases/latest)** and download **`Chess4Fun-Windows-x64.zip`**.
+2. Extract the zip and **double-click `Chess4Fun.exe`**.
+3. Chess4Fun launches in its own independent desktop window (no browser tab, no console window, no installation needed).
 
 > **Tip:** Press **`F`** (or click the top-right fullscreen icon) anytime to play in fullscreen.
 
 ### What You Can Do
+- **Home Startup Page**: Pick your Elo and side right from the welcome screen, or jump into 2 Players, Lessons, or Tactics with live progress tracking.
 - **Play vs Engine**: Choose opponent strength from **500 Elo to Max**, play as White, Black, or Random, with Undo, Flip, Resign, and a clean move list.
 - **2 Players (Pass & Play)**: Play locally with a friend, including optional smooth 180° auto-flip after each turn.
 - **Lessons**: **20 interactive lessons** (41 guided steps) across Beginner, Intermediate, and Club levels.
@@ -24,22 +24,14 @@ A fast bitboard chess engine written from scratch in pure Rust (zero external cr
 If you want to build or modify the project yourself:
 
 ```powershell
-# 1. Build the frontend (so it gets embedded into the .exe)
-cd ui
-npm install
-npm run build
-
-# 2. Build the standalone Rust executable
-cd ..\engine
-cargo build --release
-
-# 3. Launch the game
-.\target\release\chess4fun.exe
+# All-in-one build & launch (builds UI, compiles Chess4Fun.exe, copies WebView2Loader.dll, and launches)
+.\scripts\start.ps1
 ```
 
-Or run the all-in-one PowerShell helper:
+Or build manually:
 ```powershell
-.\scripts\start.ps1
+cd ui; npm install; npm run build
+cd ..\engine; cargo build --release --features desktop --bin Chess4Fun --bin chess4fun-uci
 ```
 
 ### Run Tests (Perft & Search)
@@ -76,10 +68,10 @@ Set with standard UCI options: `setoption name UCI_LimitStrength value true` and
 
 ## Using as a UCI Engine (CLI / Chess GUIs)
 
-When launched by a UCI GUI (CuteChess, FastChess, Arena) or via piped stdin, `chess4fun.exe` automatically runs in UCI mode. To open UCI mode manually in a terminal, pass `--uci`:
+When launched by a UCI GUI (CuteChess, FastChess, Arena) or via piped stdin, `chess4fun-uci.exe` automatically runs in UCI mode. To open UCI mode manually in a terminal, pass `--uci`:
 
 ```powershell
-.\engine\target\release\chess4fun.exe --uci
+.\engine\target\release\chess4fun-uci.exe --uci
 ```
 Example commands:
 ```

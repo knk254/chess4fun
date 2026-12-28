@@ -1,16 +1,29 @@
 [package]
 name = "chess4fun-engine"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "High-performance bitboard chess engine in Rust with Magic Bitboards, PVS, Lazy SMP, PeSTO & NNUE"
 
 [[bin]]
-name = "chess4fun"
+name = "chess4fun-uci"
 path = "src/main.rs"
+
+[[bin]]
+name = "Chess4Fun"
+path = "src/bin/desktop.rs"
+required-features = ["desktop"]
 
 [lib]
 name = "chess4fun_engine"
 path = "src/lib.rs"
+
+[features]
+default = []
+desktop = ["dep:tao", "dep:wry"]
+
+[dependencies]
+tao = { version = "0.30", optional = true }
+wry = { version = "0.47", optional = true }
 
 [profile.release]
 opt-level = 3

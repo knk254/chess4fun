@@ -2,17 +2,21 @@ $ErrorActionPreference = "Stop"
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 
 $root = Split-Path -Parent $PSScriptRoot
-Write-Host "1. Building Rust engine (release + LTO + target-cpu=native)..." -ForegroundColor Cyan
-Push-Location (Join-Path $root "engine")
-cargo build --release
-Pop-Location
-
-Write-Host "2. Building Interactive Web UI..." -ForegroundColor Cyan
+Write-Host "1. Building UI..." -ForegroundColor Cyan
 Push-Location (Join-Path $root "ui")
 if (-not (Test-Path "node_modules")) {
     npm install
 }
 npm run build
-Write-Host "3. Starting Chess4Fun Studio at http://127.0.0.1:3456 ..." -ForegroundColor Green
-node server.mjs
+Pop-Location
+
+Write-Host "2. Building standalone native Chess4Fun desktop app..." -ForegroundColor Cyan
+Push-Location (Join-Path $root "engine")
+cargo build --release --features desktop --bin Chess4Fun
+$dll = Get-ChildItem "target\release\build" -Recurse -Filter "WebView2Loader.dll" | Where-Object { $_.FullName -like "*\x64\*" } | Select-Object -First 1
+if ($dll) {
+    Copy-Item $dll.FullName "target\release\WebView2Loader.dll" -Force
+}
+Write-Host "3. Launching Chess4Fun..." -ForegroundColor Green
+Start-Process ".\target\release\Chess4Fun.exe"
 Pop-Location
