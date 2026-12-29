@@ -2,6 +2,8 @@
 
 A fast bitboard chess engine written from scratch in pure Rust with a native, independent desktop chess app—no browser or Node.js required.
 
+![Chess4Fun Home Screen](docs/screenshots/home.png)
+
 ## Easy Way to Play (Standalone Windows App)
 
 1. Go to the **[Latest Release](https://github.com/knk254/chess4fun/releases/latest)** and download **`Chess4Fun-Windows-x64.zip`**.
@@ -9,6 +11,16 @@ A fast bitboard chess engine written from scratch in pure Rust with a native, in
 3. Chess4Fun launches in its own independent desktop window (no browser tab, no console window, no installation needed).
 
 > **Tip:** Press **`F`** (or click the top-right fullscreen icon) anytime to play in fullscreen.
+
+### Screenshots
+
+| Play vs Engine (500–Max Elo) & 2 Players | Interactive Lessons (20 Lessons) |
+| :---: | :---: |
+| ![Play vs Engine](docs/screenshots/play.png) | ![Interactive Lessons](docs/screenshots/lessons.png) |
+
+| Tactics Trainer (12 Puzzles) |
+| :---: |
+| ![Tactics Trainer](docs/screenshots/tactics.png) |
 
 ### What You Can Do
 - **Home Startup Page**: Pick your Elo and side right from the welcome screen, or jump into 2 Players, Lessons, or Tactics with live progress tracking.
